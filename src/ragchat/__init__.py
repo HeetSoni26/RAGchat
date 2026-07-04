@@ -1,0 +1,1 @@
+# ragchat - Personal RAG chatbot over your notes
