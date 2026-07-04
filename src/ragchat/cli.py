@@ -7,6 +7,7 @@ from ragchat.vectorstore import VectorStore
 from ragchat.generator import AnswerGenerator
 from ragchat.retriever import HybridRetriever
 from ragchat.config import settings
+from ragchat.validate import check_ollama, check_model_available
 
 console = Console()
 
@@ -68,6 +69,38 @@ def ask(question: str, persist_dir: Path, collection: str, top_k: int, rerank_to
         src = c["source"] or "unknown"
         page = c["page"] or "?"
         console.print(f"  [{c['index']}] {src} (page {page})")
+
+@cli.command()
+@click.option("--persist-dir", type=click.Path(path_type=Path), default=settings.chroma_persist_dir, help="Chroma persist directory")
+@click.option("--collection", default="ragchat", help="Collection name")
+@click.option("--host", default="127.0.0.1", help="Host to bind to")
+@click.option("--port", default=7860, help="Port to bind to")
+def ui(persist_dir: Path, collection: str, host: str, port: int):
+    """Launch the Gradio web UI."""
+    from ragchat.ui import create_ui
+    demo = create_ui(persist_dir=persist_dir, collection=collection)
+    demo.launch(server_name=host, server_port=port)
+
+@cli.command()
+@click.option("--ollama-url", default="http://localhost:11434", help="Ollama base URL")
+@click.option("--embedding-model", default="nomic-embed-text", help="Embedding model name")
+@click.option("--llm-model", default="llama3.1:8b", help="LLM model name")
+def doctor(ollama_url: str, embedding_model: str, llm_model: str):
+    """Check system requirements."""
+    console.print("[cyan]Checking Ollama...[/cyan]")
+    if check_ollama(ollama_url):
+        console.print("[green]✓ Ollama reachable[/green]")
+        if check_model_available(embedding_model, ollama_url):
+            console.print(f"[green]✓ Embedding model '{embedding_model}' available[/green]")
+        else:
+            console.print(f"[yellow]⚠ Embedding model '{embedding_model}' not found (run: ollama pull {embedding_model})[/yellow]")
+        if check_model_available(llm_model, ollama_url):
+            console.print(f"[green]OK LLM model '{llm_model}' available[/green]")
+        else:
+            console.print(f"[yellow]⚠ LLM model '{llm_model}' not found (run: ollama pull {llm_model})[/yellow]")
+    else:
+        console.print(f"[red]✗ Ollama not reachable at {ollama_url}[/red]")
+        console.print("Start Ollama: `ollama serve`")
 
 def main():
     cli()
