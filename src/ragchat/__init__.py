@@ -1,1 +1,4 @@
-# ragchat - Personal RAG chatbot over your notes
+from ragchat.cli import cli
+from ragchat.config import settings
+
+__all__ = ["cli", "settings"]
